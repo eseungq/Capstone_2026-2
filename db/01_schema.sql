@@ -1,4 +1,4 @@
--- 최종 스키마 전체 (V1 → V10 적용 결과를 한 파일로 합친 것) · 김남균 DB · 2026-10-28 (11/20 V7~V9, 11/24 V10 반영)
+-- 최종 스키마 전체 (V1 → V14 적용 결과를 한 파일로 합친 것) · 김남균 DB · 2026-10-28 (11/20 V7~V9, 11/24 V10, 11/25 V11~V14 반영)
 --
 -- 11/11 갱신: V6 수동 판정 반영 — source MANUAL, review_reason AI_UNAVAILABLE, 완료 규칙 통합(chk_insp_completed_v6),
 --   chk_insp_manual·chk_insp_reason_ai_unavailable 추가
@@ -6,13 +6,16 @@
 --   inspection.recheck_rule_id·재확인 결정 규칙·관리자 확인함·화면 체류 시간(worker_confirmation 포함)
 -- 11/24 갱신: V10 표본 재확인 CHECK 보강 — chk_insp_recheck_rule·chk_recheck_ack NULL 구멍 수정,
 --   chk_recheck_draw(뽑힘 = 추출 값 < 비율)·chk_recheck_order(시각 순서) 추가
--- 용도: 비교·검토용 원본. Flyway에 넣지 않는다 (실제 DB는 V1~V10 마이그레이션이 만든다).
+-- 11/25 갱신: V11 worker_confirmation.batch_id(일괄 FAIL), V12 judgement_request(판정 확인 요청·정정),
+--   V13 정책 자동 불량(auto_fail_enabled·fail_threshold·fail_validated_min/max와 CHECK 5개),
+--   V14 inspection.fail_threshold_applied·AUTO_FAIL 허용(chk_insp_values 교체)·chk_insp_auto_fail·chk_insp_fail_threshold
+-- 용도: 비교·검토용 원본. Flyway에 넣지 않는다 (실제 DB는 V1~V14 마이그레이션이 만든다).
 --   이 파일과 마이그레이션 결과가 다르면 마이그레이션이 기준이다.
 -- 포함: 테이블·컬럼·키·인덱스·제약 + inspection_no_seq 초기 행 (V4에 있는 것)
 -- 제외: V2 부품·검사항목 시드, V7 코드 변경(UPDATE), seed-dev 시드(V3_1 계정, V4_1~V7_1 모델·정책·보정기)
 -- 컬럼 순서: 마이그레이션 적용 후 실제 순서와 같게 맞춤 (V4의 AFTER 위치 반영)
 -- 11/05 갱신: 백엔드 적용 V5(10/28 이승규 수정본) 반영 — gradcam_status NO_ACTIVATION 추가, FAILED면 predicted_quality NULL
--- 상태: 이 파일 자체는 MySQL 실행 미확인 (V5~V10 마이그레이션은 백엔드 MySQL에서 적용 확인).
+-- 상태: 이 파일 자체는 MySQL 실행 미확인 (V5~V14 마이그레이션은 백엔드 MySQL에서 적용 확인).
 --       SQLite 대체 실행으로 마이그레이션과 컬럼·제약 일치만 확인
 -- 대상: MySQL 8.0.19 이상 (백엔드 docker compose 기준 8.4)
 
@@ -102,6 +105,10 @@ CREATE TABLE automation_policy (
     pass_threshold     DECIMAL(7, 6) NULL,
     validated_min      DECIMAL(7, 6) NULL,                     -- V4: AI 검증 범위
     validated_max      DECIMAL(7, 6) NULL,
+    auto_fail_enabled  BOOLEAN       NOT NULL DEFAULT FALSE,   -- V13: 자동 불량 켜짐 (기존 정책은 꺼짐으로 시작)
+    fail_threshold     DECIMAL(7, 6) NULL,                     -- V13: 보정 확률 ≥ 이 값이면 AUTO_FAIL
+    fail_validated_min DECIMAL(7, 6) NULL,                     -- V13: AI가 검증한 불량 기준 범위
+    fail_validated_max DECIMAL(7, 6) NULL,
     metrics_json       JSON          NOT NULL,
     ready              BOOLEAN       NOT NULL,
     active             BOOLEAN       NOT NULL DEFAULT FALSE,
@@ -130,7 +137,20 @@ CREATE TABLE automation_policy (
     CONSTRAINT chk_policy_ready_values CHECK (ready = FALSE OR (
             pass_threshold IS NOT NULL AND validated_min IS NOT NULL AND validated_max IS NOT NULL
         AND calibrator_version IS NOT NULL)),
-    CONSTRAINT chk_policy_active_at CHECK (active = FALSE OR activated_at IS NOT NULL)
+    CONSTRAINT chk_policy_active_at CHECK (active = FALSE OR activated_at IS NOT NULL),
+    -- V13 자동 불량: 범위 0~1, 검증 범위 순서, 기준은 검증 범위 안, 불량 기준 > 통과 기준, 켜려면 기준 필수
+    CONSTRAINT chk_policy_fail_range CHECK (
+            (fail_threshold IS NULL OR (fail_threshold >= 0 AND fail_threshold <= 1))
+        AND (fail_validated_min IS NULL OR (fail_validated_min >= 0 AND fail_validated_min <= 1))
+        AND (fail_validated_max IS NULL OR (fail_validated_max >= 0 AND fail_validated_max <= 1))),
+    CONSTRAINT chk_policy_fail_valid_order CHECK (fail_validated_min IS NULL OR fail_validated_max IS NULL
+        OR fail_validated_min <= fail_validated_max),
+    CONSTRAINT chk_policy_fail_threshold_range CHECK (fail_threshold IS NULL OR (
+            fail_validated_min IS NOT NULL AND fail_validated_max IS NOT NULL
+        AND fail_threshold >= fail_validated_min AND fail_threshold <= fail_validated_max)),
+    CONSTRAINT chk_policy_fail_above_pass CHECK (fail_threshold IS NULL OR pass_threshold IS NULL
+        OR fail_threshold > pass_threshold),
+    CONSTRAINT chk_policy_auto_fail_configured CHECK (auto_fail_enabled = FALSE OR fail_threshold IS NOT NULL)
 );
 
 -- V9: AUTO_PASS 표본 재확인 추출 규칙. 규칙(구간 경계·비율, 시험 이름) 1건 = 1행
@@ -189,6 +209,7 @@ CREATE TABLE inspection (
     review_reason                 VARCHAR(30)   NULL,          -- V4: REVIEW 사유 (계약 4장)
     judged_by                     VARCHAR(10)   NULL,          -- V4: SYSTEM, WORKER
     pass_threshold_applied        DECIMAL(7, 6) NULL,          -- V4: 판정 당시 기준치 스냅숏
+    fail_threshold_applied        DECIMAL(7, 6) NULL,          -- V14: 판정 당시 불량 기준 스냅숏 (자동 불량 꺼짐이면 NULL)
     gradcam_status                VARCHAR(20)   NULL,          -- V4: GENERATED, NOT_REQUIRED, FAILED, NO_ACTIVATION(V5)
     retry_of_inspection_id        CHAR(36)      NULL,          -- V4: 재검사·수동 판정(V6)의 원본 FAILED 검사
     client_request_id             VARCHAR(100)  NULL,          -- V4: Idempotency-Key
@@ -221,10 +242,10 @@ CREATE TABLE inspection (
             AND (final_judgement IS NULL OR (judged_by IS NOT NULL AND judged_by = 'WORKER')))),
     CONSTRAINT chk_insp_judged_by CHECK (final_judgement IS NULL OR judged_by IS NOT NULL),
 
-    -- ---- 허용값 (V5, V6에서 MANUAL·AI_UNAVAILABLE 추가)·범위 (V5) ----
+    -- ---- 허용값 (V5, V6에서 MANUAL·AI_UNAVAILABLE 추가, V14에서 AUTO_FAIL 추가)·범위 (V5) ----
     CONSTRAINT chk_insp_values CHECK (
             (predicted_quality IS NULL OR predicted_quality IN ('GOOD', 'DEFECT'))
-        AND (recommended_action IS NULL OR recommended_action IN ('AUTO_PASS', 'REVIEW'))
+        AND (recommended_action IS NULL OR recommended_action IN ('AUTO_PASS', 'AUTO_FAIL', 'REVIEW'))
         AND (final_judgement IS NULL OR final_judgement IN ('PASS', 'FAIL'))
         AND (judged_by IS NULL OR judged_by IN ('SYSTEM', 'WORKER'))
         AND (review_reason IS NULL OR review_reason IN
@@ -312,7 +333,22 @@ CREATE TABLE inspection (
 
     -- ---- V9 표본 재확인 규칙 (V10에서 NULL 구멍 보강) ----
     CONSTRAINT chk_insp_recheck_rule CHECK (recheck_rule_id IS NULL
-        OR (recommended_action IS NOT NULL AND recommended_action = 'AUTO_PASS'))
+        OR (recommended_action IS NOT NULL AND recommended_action = 'AUTO_PASS')),
+
+    -- ---- V14 자동 불량 ----
+    -- AUTO_FAIL: DEFECT 예측·준비된 정책·보정 확률 ≥ 불량 기준 스냅숏·FAIL·SYSTEM·사유 없음
+    CONSTRAINT chk_insp_auto_fail CHECK (recommended_action IS NULL OR recommended_action <> 'AUTO_FAIL' OR (
+            predicted_quality IS NOT NULL AND predicted_quality = 'DEFECT'
+        AND automation_policy_ready = TRUE AND policy_id IS NOT NULL
+        AND calibrated_defect_probability IS NOT NULL AND fail_threshold_applied IS NOT NULL
+        AND calibrated_defect_probability >= fail_threshold_applied
+        AND final_judgement IS NOT NULL AND final_judgement = 'FAIL'
+        AND judged_by IS NOT NULL AND judged_by = 'SYSTEM'
+        AND review_reason IS NULL)),
+    -- 불량 기준 스냅숏은 0~1이고 정책이 적용된 건에만 (자동 불량을 켠 정책으로 판정한 AUTO_PASS·REVIEW도 남김)
+    CONSTRAINT chk_insp_fail_threshold CHECK (fail_threshold_applied IS NULL OR (
+            fail_threshold_applied >= 0 AND fail_threshold_applied <= 1
+        AND automation_policy_ready = TRUE AND policy_id IS NOT NULL))
 );
 
 -- 패치 좌표 기록. 패치 검사 범위 제외로 신규 기록 중단, 과거 기록만 보존
@@ -328,7 +364,7 @@ CREATE TABLE defect_detection (
     CONSTRAINT fk_detection_insp FOREIGN KEY (inspection_id) REFERENCES inspection (id)
 );
 
--- REVIEW 건의 작업자 최종 판정. 검사당 최대 1건
+-- REVIEW 건의 작업자 최종 판정. 검사당 최대 1건. 일괄 FAIL(V11)은 batch_id로 구분 (FAIL만, 점검 I23)
 CREATE TABLE worker_confirmation (
     id              CHAR(36)     NOT NULL PRIMARY KEY,
     inspection_id   CHAR(36)     NOT NULL UNIQUE,
@@ -339,6 +375,7 @@ CREATE TABLE worker_confirmation (
     screen_dwell_ms BIGINT       NULL,                         -- V9: 상세 화면 체류 시간 합 (ms, 선택)
     first_opened_at DATETIME(6)  NULL,                         -- V9: 상세 화면 처음 연 시각 (기기 시계)
     open_count      INT          NULL,                         -- V9: 상세 화면 연 횟수
+    batch_id        CHAR(36)     NULL,                         -- V11: 일괄 FAIL 요청 묶음 ID (NULL이면 단건 확인, 계약 6.7.1)
     CONSTRAINT fk_confirm_insp FOREIGN KEY (inspection_id) REFERENCES inspection (id),
     CONSTRAINT fk_confirm_worker FOREIGN KEY (worker_id) REFERENCES users (id),
     CONSTRAINT chk_confirm_judgement CHECK (final_judgement IN ('PASS', 'FAIL')),                -- V5
@@ -410,6 +447,48 @@ CREATE TABLE auto_pass_recheck (
 );
 -- 재확인 목록: 뽑힌 건의 대기·완료별 뽑힌 순서
 CREATE INDEX idx_recheck_result_sampled ON auto_pass_recheck (sampled, result, sampled_at);
+
+-- V12: 판정 확인 요청·정정 (계약 6.12). 시스템 판정 건(judged_by = SYSTEM)을 작업자가 다르게 확인하면 요청,
+--     관리자가 유지(KEPT)·정정(CORRECTED). 정정해도 inspection.final_judgement·judged_by(최초 판정)는 바꾸지 않음
+--     현재 판정 = 마지막 CORRECTED 요청의 claimed_judgement, 없으면 최초 판정
+--     검사당 처리 대기(OPEN)는 1건(open_key UNIQUE). 처리 끝난 요청은 같은 검사에 여러 건 가능
+--     테이블 간 규칙(대상 SYSTEM, 요청자 WORKER, 처리자 ADMIN, 판정 값 일치)은 무결성 점검 I24~I29
+CREATE TABLE judgement_request (
+    id                 CHAR(36)     NOT NULL PRIMARY KEY,
+    inspection_id      CHAR(36)     NOT NULL,
+    requested_by       CHAR(36)     NOT NULL,   -- 요청 작업자
+    requested_at       DATETIME(6)  NOT NULL,
+    original_judgement VARCHAR(10)  NOT NULL,   -- 검사의 최초 판정
+    current_judgement  VARCHAR(10)  NOT NULL,   -- 요청 당시 현재 판정 (앞선 정정이 있으면 그 값)
+    claimed_judgement  VARCHAR(10)  NOT NULL,   -- 작업자가 확인한 판정 (현재 판정과 다름)
+    area               VARCHAR(100) NULL,       -- 부위 (선택)
+    reason             VARCHAR(500) NOT NULL,
+    status             VARCHAR(10)  NOT NULL,   -- OPEN / KEPT / CORRECTED
+    resolved_by        CHAR(36)     NULL,       -- 처리 관리자
+    resolved_at        DATETIME(6)  NULL,
+    resolve_note       VARCHAR(500) NULL,
+    open_key           CHAR(36)     AS (IF(status = 'OPEN', inspection_id, NULL)) STORED,
+    CONSTRAINT fk_jreq_insp FOREIGN KEY (inspection_id) REFERENCES inspection (id),
+    CONSTRAINT fk_jreq_requested_by FOREIGN KEY (requested_by) REFERENCES users (id),
+    CONSTRAINT fk_jreq_resolved_by FOREIGN KEY (resolved_by) REFERENCES users (id),
+    CONSTRAINT uk_judgement_request_open UNIQUE (open_key),
+    -- 값 목록 (세 판정·상태는 NOT NULL이라 NULL로 통과하지 않음)
+    CONSTRAINT chk_jreq_values CHECK (original_judgement IN ('PASS', 'FAIL') AND current_judgement IN ('PASS', 'FAIL')
+        AND claimed_judgement IN ('PASS', 'FAIL') AND status IN ('OPEN', 'KEPT', 'CORRECTED')),
+    CONSTRAINT chk_jreq_claim CHECK (claimed_judgement <> current_judgement),
+    -- 대기면 처리자·시각·메모 셋 다 없음, 처리됐으면 셋 다 있음
+    CONSTRAINT chk_jreq_resolved CHECK (
+           (status = 'OPEN' AND resolved_by IS NULL AND resolved_at IS NULL AND resolve_note IS NULL)
+        OR (status IN ('KEPT', 'CORRECTED') AND resolved_by IS NOT NULL AND resolved_at IS NOT NULL
+            AND resolve_note IS NOT NULL AND CHAR_LENGTH(resolve_note) >= 1)),
+    -- 사유는 1자 이상, 처리는 요청 뒤 (모두 서버 시각)
+    CONSTRAINT chk_jreq_text_order CHECK (CHAR_LENGTH(reason) >= 1
+        AND (resolved_at IS NULL OR resolved_at >= requested_at)),
+    -- 상세(검사별 최신순)·이력(정정 일괄 조회)
+    INDEX idx_jreq_insp (inspection_id, status, requested_at),
+    -- 관리자 목록: 상태별 요청 순
+    INDEX idx_jreq_status_requested (status, requested_at)
+);
 
 -- 원본·Grad-CAM 이미지 참조. 검사당 원본 1, Grad-CAM 최대 1
 -- storage_uri는 저장소 상대 키 (예: original/2026/10/16/<id>.jpg). 만료되는 접근 주소는 저장하지 않음
