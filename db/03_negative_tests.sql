@@ -1,9 +1,11 @@
 -- V5 제약 위반 테스트: "-- EXPECT ERROR:" 아래 문장은 모두 거부되어야 정상.
--- 실행: V1~V5 적용된 DB에서 Workbench "오류 시 중지"를 끄고 전체 실행 (또는 mysql --force).
+-- 실행: V1~V14 적용된 DB에서 Workbench "오류 시 중지"를 끄고 전체 실행 (또는 mysql --force).
 -- 11/05: N27(FAILED 예측값)·N28(GOOD+NO_ACTIVATION) 추가, DEFECT+NO_ACTIVATION 정상 행 추가
 -- 11/11: V6 수동 판정 반영. N10 제약 이름 v6로 변경, 정상 수동 판정 행 추가, N29~N33 추가 (33건)
 -- 11/20: V8·V9 표본 재확인 반영. 정상 규칙·AUTO_PASS·재확인 행 추가, N34~N43 추가 (43건)
 -- 11/24: V10 반영. 결정 행 없는 AUTO_PASS 4건 추가, N44~N49 추가 (49건)
+-- 11/25: V11~V14 반영. 자동 불량 정책·AUTO_FAIL·확인 요청(정정·대기)·일괄 FAIL 확인 정상 행 추가,
+--   N50~N57 판정 확인 요청, N58~N63 정책 자동 불량, N64~N71 검사 자동 불량 추가 (71건)
 -- 테스트용 행은 v5t- 접두어로 따로 만들고, 마지막 ROLLBACK으로 모두 지운다. 기존 데이터는 건드리지 않는다.
 -- 예상 오류: 3819(CHECK 위반), 1062(중복), 1452(외래키). [ ] 안은 걸려야 하는 제약 이름 (|는 그중 하나)
 
@@ -89,6 +91,30 @@ INSERT INTO inspection (id, inspection_no, user_id, source, part_id, item_id, mo
 VALUES ('v5t-insp-ap5', 'V5T-000009', 'v5t-user-device', 'DEVICE', 'v5t-part-a', 'v5t-item-a', 'v5t-model-a', 'v5t-policy-a',
   'COMPLETED', 'GOOD', 0.040000, 0.030000, 'v5t-cal', TRUE, 0.050000, 'AUTO_PASS', 'PASS', 'SYSTEM', 'NOT_REQUIRED',
   'v5t-rule-1', '2026-10-28 10:01:50', '2026-10-28 10:01:52');
+
+-- V11~V14 (11/25): 자동 불량 정책(꺼진 상태로 등록) → AUTO_FAIL 검사 → 확인 요청 정정, 일괄 FAIL 작업자 확인
+INSERT INTO automation_policy (id, model_id, item_id, calibrator_version, policy_version, pass_threshold, validated_min,
+  validated_max, auto_fail_enabled, fail_threshold, fail_validated_min, fail_validated_max, metrics_json, ready, active, created_at)
+VALUES ('v5t-policy-af', 'v5t-model-a', 'v5t-item-a', 'v5t-cal', 'v5t-policy-af', 0.050000, 0.020000, 0.080000, TRUE, 0.900000, 0.850000, 0.950000, '{}', TRUE, FALSE,
+  '2026-10-28 10:09:00');
+INSERT INTO inspection (id, inspection_no, user_id, source, part_id, item_id, model_id, policy_id, status, predicted_quality,
+  raw_defect_probability, calibrated_defect_probability, calibrator_version, automation_policy_ready, pass_threshold_applied,
+  fail_threshold_applied, recommended_action, review_reason, final_judgement, judged_by, gradcam_status, received_at, completed_at)
+VALUES ('v5t-insp-af', 'V5T-000010', 'v5t-user-device', 'DEVICE', 'v5t-part-a', 'v5t-item-a', 'v5t-model-a', 'v5t-policy-af', 'COMPLETED', 'DEFECT',
+  0.950000, 0.950000, 'v5t-cal', TRUE, 0.050000, 0.900000, 'AUTO_FAIL', NULL, 'FAIL', 'SYSTEM', 'NO_ACTIVATION', '2026-10-28 10:05:00', '2026-10-28 10:05:02');
+INSERT INTO judgement_request (id, inspection_id, requested_by, requested_at, original_judgement, current_judgement,
+  claimed_judgement, area, reason, status, resolved_by, resolved_at, resolve_note)
+VALUES ('v5t-jr-1', 'v5t-insp-af', 'v5t-user-worker', '2026-10-28 10:10:00', 'FAIL', 'FAIL', 'PASS', NULL, '외관 정상', 'CORRECTED', 'v5t-user-admin', '2026-10-28 10:11:00', '정상 확인');
+INSERT INTO judgement_request (id, inspection_id, requested_by, requested_at, original_judgement, current_judgement,
+  claimed_judgement, area, reason, status, resolved_by, resolved_at, resolve_note)
+VALUES ('v5t-jr-2', 'v5t-insp-ap', 'v5t-user-worker', '2026-10-28 10:10:00', 'PASS', 'PASS', 'FAIL', NULL, '긁힘 의심', 'OPEN', NULL, NULL, NULL);
+INSERT INTO inspection (id, inspection_no, user_id, source, part_id, item_id, model_id, policy_id, status, predicted_quality,
+  raw_defect_probability, calibrated_defect_probability, calibrator_version, automation_policy_ready, pass_threshold_applied,
+  fail_threshold_applied, recommended_action, review_reason, final_judgement, judged_by, gradcam_status, received_at, completed_at)
+VALUES ('v5t-insp-rv', 'V5T-000011', 'v5t-user-device', 'DEVICE', 'v5t-part-a', 'v5t-item-a', 'v5t-model-a', 'v5t-policy-a', 'COMPLETED', 'DEFECT',
+  0.600000, 0.600000, 'v5t-cal', TRUE, 0.050000, NULL, 'REVIEW', 'DEFECT_PREDICTED', 'FAIL', 'WORKER', 'NO_ACTIVATION', '2026-10-28 10:05:00', '2026-10-28 10:05:02');
+INSERT INTO worker_confirmation (id, inspection_id, worker_id, final_judgement, confirmed_at, batch_id)
+VALUES ('v5t-conf-batch', 'v5t-insp-rv', 'v5t-user-worker', 'FAIL', '2026-10-28 10:06:00', 'v5t-batch-1');
 
 -- ---------------- 거부되어야 하는 문장 ----------------
 
@@ -365,6 +391,144 @@ INSERT INTO auto_pass_recheck (id, inspection_id, sampled, stratum, sampling_rat
   acknowledged_by, acknowledged_at)
 VALUES ('v5t-n49', 'v5t-insp-ap5', TRUE, 'MID', 0.300000, '2026-10-28 10:08:00', 'v5t-rule-1', 0.6, 0.1,
   'v5t-user-admin', '2026-10-28 10:09:00');
+
+-- ---------------- V12 판정 확인 요청 (11/25) ----------------
+
+-- EXPECT ERROR: N50 작업자가 확인한 판정이 현재 판정과 같음 [chk_jreq_claim]
+INSERT INTO judgement_request (id, inspection_id, requested_by, requested_at, original_judgement, current_judgement,
+  claimed_judgement, area, reason, status, resolved_by, resolved_at, resolve_note)
+VALUES ('v5t-n50', 'v5t-insp-ap2', 'v5t-user-worker', '2026-10-28 10:10:00', 'PASS', 'PASS', 'PASS', NULL, 'x', 'OPEN', NULL, NULL, NULL);
+
+-- EXPECT ERROR: N51 상태 값이 목록에 없음 [chk_jreq_values]
+INSERT INTO judgement_request (id, inspection_id, requested_by, requested_at, original_judgement, current_judgement,
+  claimed_judgement, area, reason, status, resolved_by, resolved_at, resolve_note)
+VALUES ('v5t-n51', 'v5t-insp-ap2', 'v5t-user-worker', '2026-10-28 10:10:00', 'PASS', 'PASS', 'FAIL', NULL, 'x', 'DONE', 'v5t-user-admin', '2026-10-28 10:11:00', 'x');
+
+-- EXPECT ERROR: N52 처리 대기(OPEN)인데 처리자·시각·메모가 있음 [chk_jreq_resolved]
+INSERT INTO judgement_request (id, inspection_id, requested_by, requested_at, original_judgement, current_judgement,
+  claimed_judgement, area, reason, status, resolved_by, resolved_at, resolve_note)
+VALUES ('v5t-n52', 'v5t-insp-ap2', 'v5t-user-worker', '2026-10-28 10:10:00', 'PASS', 'PASS', 'FAIL', NULL, 'x', 'OPEN', 'v5t-user-admin', '2026-10-28 10:11:00', 'x');
+
+-- EXPECT ERROR: N53 정정(CORRECTED)인데 처리 메모가 없음 [chk_jreq_resolved]
+INSERT INTO judgement_request (id, inspection_id, requested_by, requested_at, original_judgement, current_judgement,
+  claimed_judgement, area, reason, status, resolved_by, resolved_at, resolve_note)
+VALUES ('v5t-n53', 'v5t-insp-ap2', 'v5t-user-worker', '2026-10-28 10:10:00', 'PASS', 'PASS', 'FAIL', NULL, 'x', 'CORRECTED', 'v5t-user-admin', '2026-10-28 10:11:00', NULL);
+
+-- EXPECT ERROR: N54 처리 시각이 요청 시각보다 앞섬 [chk_jreq_text_order]
+INSERT INTO judgement_request (id, inspection_id, requested_by, requested_at, original_judgement, current_judgement,
+  claimed_judgement, area, reason, status, resolved_by, resolved_at, resolve_note)
+VALUES ('v5t-n54', 'v5t-insp-ap2', 'v5t-user-worker', '2026-10-28 10:10:00', 'PASS', 'PASS', 'FAIL', NULL, 'x', 'KEPT', 'v5t-user-admin', '2026-10-28 10:09:00', 'x');
+
+-- EXPECT ERROR: N55 사유가 빈 문자열 [chk_jreq_text_order]
+INSERT INTO judgement_request (id, inspection_id, requested_by, requested_at, original_judgement, current_judgement,
+  claimed_judgement, area, reason, status, resolved_by, resolved_at, resolve_note)
+VALUES ('v5t-n55', 'v5t-insp-ap2', 'v5t-user-worker', '2026-10-28 10:10:00', 'PASS', 'PASS', 'FAIL', NULL, '', 'OPEN', NULL, NULL, NULL);
+
+-- EXPECT ERROR: N56 같은 검사에 처리 대기(OPEN) 요청 2건 [uk_judgement_request_open]
+INSERT INTO judgement_request (id, inspection_id, requested_by, requested_at, original_judgement, current_judgement,
+  claimed_judgement, area, reason, status, resolved_by, resolved_at, resolve_note)
+VALUES ('v5t-n56', 'v5t-insp-ap', 'v5t-user-worker', '2026-10-28 10:10:00', 'PASS', 'PASS', 'FAIL', NULL, '다시 요청', 'OPEN', NULL, NULL, NULL);
+
+-- EXPECT ERROR: N57 없는 검사에 요청 [fk_jreq_insp]
+INSERT INTO judgement_request (id, inspection_id, requested_by, requested_at, original_judgement, current_judgement,
+  claimed_judgement, area, reason, status, resolved_by, resolved_at, resolve_note)
+VALUES ('v5t-n57', 'v5t-no-such-insp', 'v5t-user-worker', '2026-10-28 10:10:00', 'PASS', 'PASS', 'FAIL', NULL, 'x', 'OPEN', NULL, NULL, NULL);
+
+-- ---------------- V13 정책 자동 불량 (11/25) ----------------
+
+-- EXPECT ERROR: N58 불량 기준이 1 초과 [chk_policy_fail_range|chk_policy_fail_threshold_range]
+INSERT INTO automation_policy (id, model_id, item_id, calibrator_version, policy_version, pass_threshold, validated_min,
+  validated_max, auto_fail_enabled, fail_threshold, fail_validated_min, fail_validated_max, metrics_json, ready, active, created_at)
+VALUES ('v5t-n58', 'v5t-model-a', 'v5t-item-a', 'v5t-cal', 'v5t-n58', 0.050000, 0.020000, 0.080000, FALSE, 1.500000, 0.900000, 1.000000, '{}', TRUE, FALSE,
+  '2026-10-28 10:09:00');
+
+-- EXPECT ERROR: N59 불량 기준 검증 범위가 뒤집힘 (min > max) [chk_policy_fail_valid_order]
+INSERT INTO automation_policy (id, model_id, item_id, calibrator_version, policy_version, pass_threshold, validated_min,
+  validated_max, auto_fail_enabled, fail_threshold, fail_validated_min, fail_validated_max, metrics_json, ready, active, created_at)
+VALUES ('v5t-n59', 'v5t-model-a', 'v5t-item-a', 'v5t-cal', 'v5t-n59', 0.050000, 0.020000, 0.080000, FALSE, NULL, 0.950000, 0.850000, '{}', TRUE, FALSE,
+  '2026-10-28 10:09:00');
+
+-- EXPECT ERROR: N60 불량 기준이 검증 범위 밖 [chk_policy_fail_threshold_range]
+INSERT INTO automation_policy (id, model_id, item_id, calibrator_version, policy_version, pass_threshold, validated_min,
+  validated_max, auto_fail_enabled, fail_threshold, fail_validated_min, fail_validated_max, metrics_json, ready, active, created_at)
+VALUES ('v5t-n60', 'v5t-model-a', 'v5t-item-a', 'v5t-cal', 'v5t-n60', 0.050000, 0.020000, 0.080000, FALSE, 0.800000, 0.850000, 0.950000, '{}', TRUE, FALSE,
+  '2026-10-28 10:09:00');
+
+-- EXPECT ERROR: N61 불량 기준은 있는데 검증 범위가 없음 (NULL 구멍) [chk_policy_fail_threshold_range]
+INSERT INTO automation_policy (id, model_id, item_id, calibrator_version, policy_version, pass_threshold, validated_min,
+  validated_max, auto_fail_enabled, fail_threshold, fail_validated_min, fail_validated_max, metrics_json, ready, active, created_at)
+VALUES ('v5t-n61', 'v5t-model-a', 'v5t-item-a', 'v5t-cal', 'v5t-n61', 0.050000, 0.020000, 0.080000, FALSE, 0.900000, NULL, NULL, '{}', TRUE, FALSE,
+  '2026-10-28 10:09:00');
+
+-- EXPECT ERROR: N62 불량 기준이 통과 기준과 같음 [chk_policy_fail_above_pass]
+INSERT INTO automation_policy (id, model_id, item_id, calibrator_version, policy_version, pass_threshold, validated_min,
+  validated_max, auto_fail_enabled, fail_threshold, fail_validated_min, fail_validated_max, metrics_json, ready, active, created_at)
+VALUES ('v5t-n62', 'v5t-model-a', 'v5t-item-a', 'v5t-cal', 'v5t-n62', 0.050000, 0.020000, 0.080000, FALSE, 0.050000, 0.010000, 0.100000, '{}', TRUE, FALSE,
+  '2026-10-28 10:09:00');
+
+-- EXPECT ERROR: N63 불량 기준 없이 자동 불량 켬 [chk_policy_auto_fail_configured]
+INSERT INTO automation_policy (id, model_id, item_id, calibrator_version, policy_version, pass_threshold, validated_min,
+  validated_max, auto_fail_enabled, fail_threshold, fail_validated_min, fail_validated_max, metrics_json, ready, active, created_at)
+VALUES ('v5t-n63', 'v5t-model-a', 'v5t-item-a', 'v5t-cal', 'v5t-n63', 0.050000, 0.020000, 0.080000, TRUE, NULL, NULL, NULL, '{}', TRUE, FALSE,
+  '2026-10-28 10:09:00');
+
+-- ---------------- V14 검사 자동 불량 (11/25) ----------------
+
+-- EXPECT ERROR: N64 GOOD 예측인데 AUTO_FAIL [chk_insp_auto_fail]
+INSERT INTO inspection (id, inspection_no, user_id, source, part_id, item_id, model_id, policy_id, status, predicted_quality,
+  raw_defect_probability, calibrated_defect_probability, calibrator_version, automation_policy_ready, pass_threshold_applied,
+  fail_threshold_applied, recommended_action, review_reason, final_judgement, judged_by, gradcam_status, received_at, completed_at)
+VALUES ('v5t-n64', 'V5T-N64', 'v5t-user-device', 'DEVICE', 'v5t-part-a', 'v5t-item-a', 'v5t-model-a', 'v5t-policy-af', 'COMPLETED', 'GOOD',
+  0.950000, 0.950000, 'v5t-cal', TRUE, 0.050000, 0.900000, 'AUTO_FAIL', NULL, 'FAIL', 'SYSTEM', 'NOT_REQUIRED', '2026-10-28 10:09:00', '2026-10-28 10:09:02');
+
+-- EXPECT ERROR: N65 AUTO_FAIL인데 보정 확률이 불량 기준 미만 [chk_insp_auto_fail]
+INSERT INTO inspection (id, inspection_no, user_id, source, part_id, item_id, model_id, policy_id, status, predicted_quality,
+  raw_defect_probability, calibrated_defect_probability, calibrator_version, automation_policy_ready, pass_threshold_applied,
+  fail_threshold_applied, recommended_action, review_reason, final_judgement, judged_by, gradcam_status, received_at, completed_at)
+VALUES ('v5t-n65', 'V5T-N65', 'v5t-user-device', 'DEVICE', 'v5t-part-a', 'v5t-item-a', 'v5t-model-a', 'v5t-policy-af', 'COMPLETED', 'DEFECT',
+  0.890000, 0.890000, 'v5t-cal', TRUE, 0.050000, 0.900000, 'AUTO_FAIL', NULL, 'FAIL', 'SYSTEM', 'NO_ACTIVATION', '2026-10-28 10:09:00', '2026-10-28 10:09:02');
+
+-- EXPECT ERROR: N66 AUTO_FAIL인데 불량 기준 스냅숏이 없음 (NULL 구멍) [chk_insp_auto_fail]
+INSERT INTO inspection (id, inspection_no, user_id, source, part_id, item_id, model_id, policy_id, status, predicted_quality,
+  raw_defect_probability, calibrated_defect_probability, calibrator_version, automation_policy_ready, pass_threshold_applied,
+  fail_threshold_applied, recommended_action, review_reason, final_judgement, judged_by, gradcam_status, received_at, completed_at)
+VALUES ('v5t-n66', 'V5T-N66', 'v5t-user-device', 'DEVICE', 'v5t-part-a', 'v5t-item-a', 'v5t-model-a', 'v5t-policy-af', 'COMPLETED', 'DEFECT',
+  0.950000, 0.950000, 'v5t-cal', TRUE, 0.050000, NULL, 'AUTO_FAIL', NULL, 'FAIL', 'SYSTEM', 'NO_ACTIVATION', '2026-10-28 10:09:00', '2026-10-28 10:09:02');
+
+-- EXPECT ERROR: N67 AUTO_FAIL인데 최종 판정 PASS [chk_insp_auto_fail]
+INSERT INTO inspection (id, inspection_no, user_id, source, part_id, item_id, model_id, policy_id, status, predicted_quality,
+  raw_defect_probability, calibrated_defect_probability, calibrator_version, automation_policy_ready, pass_threshold_applied,
+  fail_threshold_applied, recommended_action, review_reason, final_judgement, judged_by, gradcam_status, received_at, completed_at)
+VALUES ('v5t-n67', 'V5T-N67', 'v5t-user-device', 'DEVICE', 'v5t-part-a', 'v5t-item-a', 'v5t-model-a', 'v5t-policy-af', 'COMPLETED', 'DEFECT',
+  0.950000, 0.950000, 'v5t-cal', TRUE, 0.050000, 0.900000, 'AUTO_FAIL', NULL, 'PASS', 'SYSTEM', 'NO_ACTIVATION', '2026-10-28 10:09:00', '2026-10-28 10:09:02');
+
+-- EXPECT ERROR: N68 AUTO_FAIL인데 판정 주체가 작업자 [chk_insp_auto_fail]
+INSERT INTO inspection (id, inspection_no, user_id, source, part_id, item_id, model_id, policy_id, status, predicted_quality,
+  raw_defect_probability, calibrated_defect_probability, calibrator_version, automation_policy_ready, pass_threshold_applied,
+  fail_threshold_applied, recommended_action, review_reason, final_judgement, judged_by, gradcam_status, received_at, completed_at)
+VALUES ('v5t-n68', 'V5T-N68', 'v5t-user-device', 'DEVICE', 'v5t-part-a', 'v5t-item-a', 'v5t-model-a', 'v5t-policy-af', 'COMPLETED', 'DEFECT',
+  0.950000, 0.950000, 'v5t-cal', TRUE, 0.050000, 0.900000, 'AUTO_FAIL', NULL, 'FAIL', 'WORKER', 'NO_ACTIVATION', '2026-10-28 10:09:00', '2026-10-28 10:09:02');
+
+-- EXPECT ERROR: N69 AUTO_FAIL인데 REVIEW 사유가 있음 [chk_insp_auto_fail|chk_insp_reason_review_only]
+INSERT INTO inspection (id, inspection_no, user_id, source, part_id, item_id, model_id, policy_id, status, predicted_quality,
+  raw_defect_probability, calibrated_defect_probability, calibrator_version, automation_policy_ready, pass_threshold_applied,
+  fail_threshold_applied, recommended_action, review_reason, final_judgement, judged_by, gradcam_status, received_at, completed_at)
+VALUES ('v5t-n69', 'V5T-N69', 'v5t-user-device', 'DEVICE', 'v5t-part-a', 'v5t-item-a', 'v5t-model-a', 'v5t-policy-af', 'COMPLETED', 'DEFECT',
+  0.950000, 0.950000, 'v5t-cal', TRUE, 0.050000, 0.900000, 'AUTO_FAIL', 'DEFECT_PREDICTED', 'FAIL', 'SYSTEM', 'NO_ACTIVATION', '2026-10-28 10:09:00', '2026-10-28 10:09:02');
+
+-- EXPECT ERROR: N70 정책 없는 검사(NO_ACTIVE_POLICY)에 불량 기준 스냅숏 [chk_insp_fail_threshold]
+INSERT INTO inspection (id, inspection_no, user_id, source, part_id, item_id, model_id, policy_id, status, predicted_quality,
+  raw_defect_probability, calibrated_defect_probability, calibrator_version, automation_policy_ready, pass_threshold_applied,
+  fail_threshold_applied, recommended_action, review_reason, final_judgement, judged_by, gradcam_status, received_at, completed_at)
+VALUES ('v5t-n70', 'V5T-N70', 'v5t-user-device', 'DEVICE', 'v5t-part-a', 'v5t-item-a', 'v5t-model-a', NULL, 'COMPLETED', 'GOOD',
+  0.030000, 0.030000, 'v5t-cal', FALSE, NULL, 0.900000, 'REVIEW', 'NO_ACTIVE_POLICY', NULL, NULL, 'NOT_REQUIRED', '2026-10-28 10:09:00', '2026-10-28 10:09:02');
+
+-- EXPECT ERROR: N71 불량 기준 스냅숏이 1 초과 [chk_insp_fail_threshold]
+INSERT INTO inspection (id, inspection_no, user_id, source, part_id, item_id, model_id, policy_id, status, predicted_quality,
+  raw_defect_probability, calibrated_defect_probability, calibrator_version, automation_policy_ready, pass_threshold_applied,
+  fail_threshold_applied, recommended_action, review_reason, final_judgement, judged_by, gradcam_status, received_at, completed_at)
+VALUES ('v5t-n71', 'V5T-N71', 'v5t-user-device', 'DEVICE', 'v5t-part-a', 'v5t-item-a', 'v5t-model-a', 'v5t-policy-af', 'COMPLETED', 'DEFECT',
+  0.600000, 0.600000, 'v5t-cal', TRUE, 0.050000, 1.500000, 'REVIEW', 'DEFECT_PREDICTED', NULL, NULL, 'NO_ACTIVATION', '2026-10-28 10:09:00', '2026-10-28 10:09:02');
 
 -- ---------------- 정리 ----------------
 ROLLBACK;

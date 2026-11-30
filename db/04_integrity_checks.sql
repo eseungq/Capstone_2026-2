@@ -1,5 +1,6 @@
 -- 테이블 간 무결성 점검 (CHECK로 막을 수 없는 규칙). 정상이면 모든 결과가 0건.
--- V1~V12 스키마 명칭 기준 (11/11 수동 판정 I13·I14, 11/20 표본 재확인 I15~I21, 11/21 I19·I20 보강·I22 추가, 11/24 일괄 FAIL·판정 확인 요청 I23~I29). 개발 DB에서 수시로 실행해 백엔드 저장 로직을 점검한다.
+-- V1~V14 스키마 명칭 기준 (11/11 수동 판정 I13·I14, 11/20 표본 재확인 I15~I21, 11/21 I19·I20 보강·I22 추가, 11/24 일괄 FAIL·판정 확인 요청 I23~I29,
+--   11/25 자동 불량 I30·I31 추가, I10·I11에 AUTO_FAIL 포함). 개발 DB에서 수시로 실행해 백엔드 저장 로직을 점검한다.
 
 -- I1. REVIEW 확정 건인데 작업자 확인 기록이 없음
 SELECT 'I1' AS rule_name, i.id, i.inspection_no FROM inspection i
@@ -48,17 +49,17 @@ JOIN image_storage ri ON ri.inspection_id = r.id AND ri.image_type = 'ORIGINAL'
 JOIN image_storage oi ON oi.inspection_id = r.retry_of_inspection_id AND oi.image_type = 'ORIGINAL'
 WHERE ri.storage_uri <> oi.storage_uri;
 
--- I10. 검사에 기록된 정책이 그 검사의 모델·보정기 버전과 맞지 않음 (계약 4장 조건 3)
+-- I10. 검사에 기록된 정책이 그 검사의 모델·보정기 버전과 맞지 않음 (계약 4장 조건 3, 4.1 조건 3. 11/25 AUTO_FAIL 포함)
 SELECT 'I10' AS rule_name, i.id, i.inspection_no FROM inspection i
 JOIN automation_policy p ON p.id = i.policy_id
 WHERE p.model_id <> i.model_id
-   OR (i.recommended_action = 'AUTO_PASS'
+   OR (i.recommended_action IN ('AUTO_PASS', 'AUTO_FAIL')
        AND (i.calibrator_version IS NULL OR p.calibrator_version IS NULL OR p.calibrator_version <> i.calibrator_version));
 
--- I11. AUTO_PASS 건의 기준치 스냅숏이 적용 정책의 기준치와 다름 (판정 시점 값 보존 확인)
+-- I11. AUTO_PASS·AUTO_FAIL 건의 통과 기준치 스냅숏이 적용 정책의 기준치와 다름 (판정 시점 값 보존 확인, 11/25 AUTO_FAIL 포함)
 SELECT 'I11' AS rule_name, i.id, i.inspection_no FROM inspection i
 JOIN automation_policy p ON p.id = i.policy_id
-WHERE i.recommended_action = 'AUTO_PASS' AND i.pass_threshold_applied <> p.pass_threshold;
+WHERE i.recommended_action IN ('AUTO_PASS', 'AUTO_FAIL') AND i.pass_threshold_applied <> p.pass_threshold;
 
 -- I12. 적용 중인 정책의 모델이 비활성 상태
 SELECT 'I12' AS rule_name, p.id, p.policy_version FROM automation_policy p
@@ -193,6 +194,25 @@ WHERE q.current_judgement <> COALESCE(
 SELECT 'I29' AS rule_name, i.id, i.inspection_no FROM judgement_request q
 JOIN inspection i ON i.id = q.inspection_id
 WHERE i.completed_at IS NULL OR q.requested_at < i.completed_at;
+
+-- ===================== 자동 불량 (V13·V14, 11/25) =====================
+-- V13·V14가 적용된 DB에서만 실행된다. 정책은 바꿀 때마다 새 버전을 만들고 기존 행을 고치지 않으므로(계약 6.9)
+-- 검사에 기록된 정책의 값이 곧 판정 당시 값이다.
+
+-- I30. AUTO_FAIL인데 적용 정책의 자동 불량이 꺼져 있거나, 보정 확률이 정책의 불량 기준보다 낮음 (계약 4.1 조건 4·5)
+SELECT 'I30' AS rule_name, i.id, i.inspection_no FROM inspection i
+JOIN automation_policy p ON p.id = i.policy_id
+WHERE i.recommended_action = 'AUTO_FAIL'
+  AND (p.auto_fail_enabled = FALSE OR p.fail_threshold IS NULL
+       OR i.calibrated_defect_probability IS NULL OR i.calibrated_defect_probability < p.fail_threshold);
+
+-- I31. 불량 기준 스냅숏(fail_threshold_applied)이 적용 정책과 맞지 않음
+--      자동 불량이 켜진 정책으로 판정했으면 정책의 fail_threshold와 같아야 하고(AUTO_PASS·REVIEW 포함), 꺼져 있었으면 NULL
+SELECT 'I31' AS rule_name, i.id, i.inspection_no FROM inspection i
+JOIN automation_policy p ON p.id = i.policy_id
+WHERE (p.auto_fail_enabled = TRUE
+       AND (i.fail_threshold_applied IS NULL OR p.fail_threshold IS NULL OR i.fail_threshold_applied <> p.fail_threshold))
+   OR (p.auto_fail_enabled = FALSE AND i.fail_threshold_applied IS NOT NULL);
 
 -- ===================== 참고 (0건이 아니어도 오류는 아님) =====================
 -- X1. 판정 당시 규칙이 있는데 1시간이 지나도 추출 결정 행이 없는 AUTO_PASS (RecheckSweeper 재처리 대상·누락 확인용)
