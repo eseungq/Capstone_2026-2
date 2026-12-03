@@ -10,7 +10,7 @@
 - 모니터링: `GET /api/v1/monitoring/parts` (부품별 요약), `GET /api/v1/monitoring/queue` (확인 필요 목록, 커서)
 - 확인 필요 목록 정렬·필터: `sort=PRIORITY`(AI 불량 의심 우선, 커서 유지)와 예측 필터 `predictedQuality` (계약 6.4, #49)
 - 작업자 확인: `POST /api/v1/inspections/{id}/confirm` (WORKER만)
-- 일괄 FAIL: `POST /api/v1/inspections/confirm-batch` (WORKER, FAIL만 1~50건, 건별 결과·순서 반환, 같은 요청은 처음 `batch_id` 유지, V11, 계약 6.7.1, #50)
+- 일괄 FAIL: `POST /api/v1/inspections/confirm-batch` (WORKER, FAIL만 1\~50건, 건별 결과·순서 반환, 같은 요청은 처음 `batch_id` 유지, V11, 계약 6.7.1, #50)
 - 판정 확인 요청·정정: `POST /api/v1/inspections/{id}/judgement-requests` (WORKER, 시스템 판정 건에 대기 1건), `GET /api/v1/admin/judgement-requests`, `POST /api/v1/admin/judgement-requests/{id}/resolve` (ADMIN, 유지·정정, 최초 판정은 보존, V12, 계약 6.12, #51). 상세 `judgementRequests`는 역할과 상관없이 요청자 이름·사유를 모두 보여 줌 (11/24 설계 확정)
 - 자동 불량 AUTO_FAIL: 정책 `autoFailEnabled`(기본 꺼짐)·`failThreshold`. 불량 기준 등록·조정 `POST /api/v1/admin/policies/{id}/fail-threshold`(새 버전 `-f번호`), 켜기·끄기 `POST /api/v1/admin/policies/{id}/auto-fail`(새 버전 `-a번호`, 기준 없이 켜면 409 `AUTO_FAIL_NOT_CONFIGURED`). 판정 당시 기준은 검사에 `failThresholdApplied`로 보존 (V13 정책·V14 검사, 계약 4.1·6.9, #52). 원격 푸시는 `app.push.auto-failed` 기본 꺼짐, 앱은 폴링 내부 알림
 - 재검사: `POST /api/v1/inspections/{id}/retry` (FAILED만, 새 검사 생성)
@@ -32,7 +32,7 @@
 
 ## 실행 방법
 
-필요한 것: JDK 17~24 (Gradle 8.14는 JDK 25 이상에서 실행되지 않음), Docker, Python 3.10 이상
+필요한 것: JDK 17\~24 (Gradle 8.14는 JDK 25 이상에서 실행되지 않음), Docker, Python 3.10 이상
 
 아래 명령은 모두 `backend/` 폴더에서 실행합니다.
 
@@ -85,10 +85,10 @@ uvicorn main:app --port 8090
 | admin01 | Admin1234! | ADMIN |
 | device-door | Device1234! | DEVICE (사진 입력 프로그램) |
 
-시드에는 Mock 모델 `mock-door-swin-t-v1`(보정기 `mock-cal-v1`, active)과 예시 정책 `example-door-p1`(passThreshold 0.05, 검증 범위 0.02~0.08, ready·active)도 들어 있다. 실제 검증 값이 아니다.
+시드에는 Mock 모델 `mock-door-swin-t-v1`(보정기 `mock-cal-v1`, active)과 예시 정책 `example-door-p1`(passThreshold 0.05, 검증 범위 0.02\~0.08, ready·active)도 들어 있다. 실제 검증 값이 아니다.
 실제 DOOR 모델 `door-swin-tiny-e20-8d042c7bfab2`(10/28)와 재학습 2회차 `door-swin-tiny-e02-28a2dd1cb40b-dev`(11/03, V5_2)도 보정기·정책 없이 **비활성**으로 등록되어 있다 (아래 "실제 AI 연결").
-도어 Mock 시연 정책 `example-door-demo-0092`(Mock 모델, 기본 기준치 0.0092, 조정 범위 0.0084~0.0092, ready·**비활성**)도 등록되어 있다 (V6_2, 11/12 AI 내부 평가, 아래 "시연 정책"). 먼저 넣은 `example-door-demo-0084`(V6_1)와 11/09 값 `example-door-demo-30`(V5_3, 외부 사진 사후 적용 참고값)은 비활성으로 남아 있다.
-실제 도어 e02에는 시연 보정기 `door-e02-temperature-30962f5cac45-demo`와 정책 `door-e02-demo-0092`(0.0092)·`door-e02-demo-0084`(0.0084), 조정 범위 0.0084~0.0092, 둘 다 ready·**비활성**이 등록되어 있다 (V7_1, 11/17 김도현). AI 서버가 이 보정기 없이 응답하면(calibratorVersion null) 정책과 호환되지 않아 REVIEW. 11/17 보정기를 켠 e02 서버(8785)로 0.84% 적용 → 정상 사진(보정 0.8761%) REVIEW(`ABOVE_THRESHOLD`) → 0.92% 적용 → 같은 사진 새 접수 AUTO_PASS를 실서버에서 확인했다 (점검표 F13, INS-000128·129, 통합 테스트 "도어 e02 시연 11/17 (V7_1)").
+도어 Mock 시연 정책 `example-door-demo-0092`(Mock 모델, 기본 기준치 0.0092, 조정 범위 0.0084\~0.0092, ready·**비활성**)도 등록되어 있다 (V6_2, 11/12 AI 내부 평가, 아래 "시연 정책"). 먼저 넣은 `example-door-demo-0084`(V6_1)와 11/09 값 `example-door-demo-30`(V5_3, 외부 사진 사후 적용 참고값)은 비활성으로 남아 있다.
+실제 도어 e02에는 시연 보정기 `door-e02-temperature-30962f5cac45-demo`와 정책 `door-e02-demo-0092`(0.0092)·`door-e02-demo-0084`(0.0084), 조정 범위 0.0084\~0.0092, 둘 다 ready·**비활성**이 등록되어 있다 (V7_1, 11/17 김도현). AI 서버가 이 보정기 없이 응답하면(calibratorVersion null) 정책과 호환되지 않아 REVIEW. 11/17 보정기를 켠 e02 서버(8785)로 0.84% 적용 → 정상 사진(보정 0.8761%) REVIEW(`ABOVE_THRESHOLD`) → 0.92% 적용 → 같은 사진 새 접수 AUTO_PASS를 실서버에서 확인했다 (점검표 F13, INS-000128·129, 통합 테스트 "도어 e02 시연 11/17 (V7_1)").
 **운영 배포 시 `spring.flyway.locations`에서 `classpath:db/seed-dev`를 빼야 한다.**
 
 ## 동작 확인 (curl)
@@ -205,7 +205,7 @@ curl -s -X DELETE 'localhost:8080/api/v1/notifications/devices/ExponentPushToken
    ```bash
    APP_AI_BASEURL=http://<DGX 100.x>:<포트> PUBLIC_BASE_URL=http://<Mac 100.x>:8080 ./gradlew bootRun
    ```
-   - 실행 타임아웃 `APP_AI_READTIMEOUTMS` 기본 20000 (11/09 시연용으로 10000에서 상향. 네트워크가 느리면 AI의 이미지 다운로드만 6~9.5초)
+   - 실행 타임아웃 `APP_AI_READTIMEOUTMS` 기본 20000 (11/09 시연용으로 10000에서 상향. 네트워크가 느리면 AI의 이미지 다운로드만 6\~9.5초)
    - 실제 AI에 `/internal/v1/models`가 없거나 형식이 다르면 `APP_AI_MODELCHECKENABLED=false` 추가 (아래 표)
    - 현재 값 (11/04): AI `http://100.81.8.101:8771`(DGX, 503 시험용은 8772), Mac `http://100.117.82.89:8080`, DB 포트 3307. IntelliJ에서는 실행 구성 환경변수에 `DB_PORT=3307;APP_AI_BASEURL=...;PUBLIC_BASE_URL=...`
    - AI는 허용된 출처의 이미지 주소만 받는다. `PUBLIC_BASE_URL`을 다른 포트·주소로 바꾸면 `422 IMAGE_ORIGIN_NOT_ALLOWED` → `AI_REQUEST_REJECTED`
@@ -217,11 +217,11 @@ curl -s -X DELETE 'localhost:8080/api/v1/notifications/devices/ExponentPushToken
 ### 프레임 통합 모델 (11/11, V5_4)
 
 - 모델 `frame-swin-tiny-unified-e08-2425d7e46572-dev`, 보정기 `frame-e08-temperature-5d4299808c3e-demo`, AI 서버 8774, 검사항목 `UNIFIED`(통합 불량, 임시 코드). seed에서 **active로 등록**
-- 시연 정책 `frame-e08-demo-0367`: 기준치 3.67%, 검증 범위 3.00~3.67% (평가 사진 정상 846/1,439 자동 통과, 불량 0/1,802). ready·비활성으로 등록되며 관리자 API로 적용
+- 시연 정책 `frame-e08-demo-0367`: 기준치 3.67%, 검증 범위 3.00\~3.67% (평가 사진 정상 846/1,439 자동 통과, 불량 0/1,802). ready·비활성으로 등록되며 관리자 API로 적용
   ```bash
   curl -X POST $BE/api/v1/admin/policies/<policyId>/activate -H "Authorization: Bearer $AD"   # policyId는 GET /admin/policies?partCode=FRAME
   ```
-- 카울커버 통합 모델 (11/11, V5_5): `cowl-cover-unified-swin-tiny-e08-458a07d46453-dev`, 보정기 `cowl-unified-e08-temperature-2d80fc926685-demo`, AI 서버 8778, 검사항목 `UNIFIED`. 시연 정책 `cowl-e08-demo-0163`: 기준치 1.63%, 검증 범위 1.00~1.63% (사전 고정 기준을 평가 사진에 적용: 정상 109/1,250 자동 통과, 불량 0/1,281). 적용 방법은 프레임과 같음
+- 카울커버 통합 모델 (11/11, V5_5): `cowl-cover-unified-swin-tiny-e08-458a07d46453-dev`, 보정기 `cowl-unified-e08-temperature-2d80fc926685-demo`, AI 서버 8778, 검사항목 `UNIFIED`. 시연 정책 `cowl-e08-demo-0163`: 기준치 1.63%, 검증 범위 1.00\~1.63% (사전 고정 기준을 평가 사진에 적용: 정상 109/1,250 자동 통과, 불량 0/1,281). 적용 방법은 프레임과 같음
 - 보정기가 있는 실제 모델(프레임·카울커버)이라 GOOD이고 보정 확률이 3.67% 이하면 **실제 AI로 AUTO_PASS**, 넘으면 `ABOVE_THRESHOLD`, DEFECT는 `DEFECT_PREDICTED`(LayerCAM 생성)
 
 3. 점검 스크립트로 확인
