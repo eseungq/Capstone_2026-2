@@ -1,6 +1,6 @@
 # 백엔드 API 계약 v4 (11/18 갱신 · 최종 확정 전)
 
-3조 김이홍 · 백엔드 API 이승규 · 2026-10-15 작성 · 10/28 갱신 (AI 연동 준비·V5: 6.5, 7.2, 9장, 12장) · 11/02 갱신 (구현 세부 반영: 6.1~6.4, 6.6~6.9, 7.4, 8장, 10장, 12장) · 11/04 갱신 (실제 AI 연결 확인: 7.3, 7.4, 12장 TBD-01) · 11/05 갱신 (통합 시험: 6.2 모델 확인 타임아웃, 8.4 앱 시험, 12장 TBD-01·14) · 11/09 갱신 (12장 TBD-01 실행 타임아웃 20초) · 11/10 갱신 (6.1·6.9 계정 잠금 해제, 9.1 통계, 10장 USER_NOT_FOUND, 12장 TBD-10·14) · 11/11 갱신 (6.3 recent inspectionNo, 12장 TBD-01 부품별 AI 서버, **수동 판정** 3장·4장·6.1·6.5·6.6·6.8·6.10·10장) · 11/17 갱신 (TBD-04 확정 `UNIFIED`: 7장·9장·12장) · 11/18 갱신 (6.1 검사 기록 CSV 내보내기, 6.6 `mismatch` 필터) · 11/23 제안 (REVIEW 개선·판정 확인 요청: 6.1·6.4·6.5·6.6·6.7.1·6.12·10장·12장 TBD-18·19 / 자동 불량·날짜별 이력: 3장·4.1·6.9·6.13·8.2)
+3조 김이홍 · 백엔드 API 이승규 · 2026-10-15 작성 · 10/28 갱신 (AI 연동 준비·V5: 6.5, 7.2, 9장, 12장) · 11/02 갱신 (구현 세부 반영: 6.1\~6.4, 6.6\~6.9, 7.4, 8장, 10장, 12장) · 11/04 갱신 (실제 AI 연결 확인: 7.3, 7.4, 12장 TBD-01) · 11/05 갱신 (통합 시험: 6.2 모델 확인 타임아웃, 8.4 앱 시험, 12장 TBD-01·14) · 11/09 갱신 (12장 TBD-01 실행 타임아웃 20초) · 11/10 갱신 (6.1·6.9 계정 잠금 해제, 9.1 통계, 10장 USER_NOT_FOUND, 12장 TBD-10·14) · 11/11 갱신 (6.3 recent inspectionNo, 12장 TBD-01 부품별 AI 서버, **수동 판정** 3장·4장·6.1·6.5·6.6·6.8·6.10·10장) · 11/17 갱신 (TBD-04 확정 `UNIFIED`: 7장·9장·12장) · 11/18 갱신 (6.1 검사 기록 CSV 내보내기, 6.6 `mismatch` 필터) · 11/23 제안 (REVIEW 개선·판정 확인 요청: 6.1·6.4·6.5·6.6·6.7.1·6.12·10장·12장 TBD-18·19 / 자동 불량·날짜별 이력: 3장·4.1·6.9·6.13·8.2)
 
 - 기준 1: 「자동차부품_공정모니터링_개발계획서_최종합의반영」(10/14 합의본)
 - 기준 2: 「요구사항명세서_패치검사_개정본3」(9/30)의 규칙 중 합의본과 충돌하지 않는 것은 그대로 승계
@@ -71,7 +71,7 @@
 - ID: UUID 문자열. 시각: ISO-8601 오프셋 포함 (`2026-10-15T14:03:21+09:00`)
 - DB 시각(`DATETIME`)은 서울 시각으로 저장하고 서울 시각으로 읽음. 서버 JVM 시간대(UTC 등)와 무관하며, 날짜별 집계(6.13)도 같은 규칙 [제안 11/23, #53 리뷰]
 - 화면 표시용 검사 번호 `inspectionNo`: `INS-000006` 형식, 백엔드가 접수 순서로 발급. 내부 식별·API 경로는 `inspectionId`(UUID) 사용 [제안, 10/15 앱 프로토타입 검토 반영]
-- 확률 값: 0~1 소수, 소수점 6자리
+- 확률 값: 0\~1 소수, 소수점 6자리
 - 인증: `Authorization: Bearer <accessToken>`
 - 응답 헤더 `X-Trace-Id`로 서버 로그 추적. 로그에 비밀번호·토큰·서명값을 남기지 않음
 
@@ -500,7 +500,7 @@ REVIEW 정렬·필터 [제안 11/23, 김도현 시안]: 기존 호출은 그대�
 ```
 
 - `finalJudgement`는 `FAIL`만 허용 (일괄 PASS 없음). 다른 값은 `400 INVALID_PARAMETER`
-- `items` 1~50건. 같은 `inspectionId`가 두 번 있거나 범위 밖이면 `400 INVALID_PARAMETER` (요청 전체 거절, 아무것도 저장 안 함)
+- `items` 1\~50건. 같은 `inspectionId`가 두 번 있거나 범위 밖이면 `400 INVALID_PARAMETER` (요청 전체 거절, 아무것도 저장 안 함)
 - `comment`는 모든 건에 같이 저장 (선택, 최대 200자). 화면 체류 시간은 건별 선택 (6.7과 같은 규칙)
 - **건마다 6.7과 같은 규칙으로 따로 처리**하고, 한 건이 실패해도 다른 건은 저장. 응답은 `200`이고 요청 순서대로 결과를 돌려줌
 
@@ -566,7 +566,7 @@ REVIEW 정렬·필터 [제안 11/23, 김도현 시안]: 기존 호출은 그대�
 
 - `ready`: 검증 근거가 준비됐는지. `active`: 현재 적용 중인지 [확정]
 - 자동 불량 [제안 11/23, 4.1]: 정책 형식에 `autoFailEnabled`(기본 false), `failThreshold`, `failValidatedMin`, `failValidatedMax`(모두 null 허용) 추가
-  - **불량 기준 등록·조정** `POST /admin/policies/{id}/fail-threshold` `{ failThreshold, failValidatedMin, failValidatedMax }` (ADMIN): 기준치 조정과 같이 기존 정책을 고치지 않고 **새 버전**(`-f번호`, `active = false`)을 만듦. 0~1, 소수 6자리. `failValidatedMin ≤ failThreshold ≤ failValidatedMax`가 아니면 `400 POLICY_THRESHOLD_OUT_OF_RANGE`, `failThreshold ≤ passThreshold`이면 `400 INVALID_PARAMETER`
+  - **불량 기준 등록·조정** `POST /admin/policies/{id}/fail-threshold` `{ failThreshold, failValidatedMin, failValidatedMax }` (ADMIN): 기준치 조정과 같이 기존 정책을 고치지 않고 **새 버전**(`-f번호`, `active = false`)을 만듦. 0\~1, 소수 6자리. `failValidatedMin ≤ failThreshold ≤ failValidatedMax`가 아니면 `400 POLICY_THRESHOLD_OUT_OF_RANGE`, `failThreshold ≤ passThreshold`이면 `400 INVALID_PARAMETER`
   - **켜고 끄기** `POST /admin/policies/{id}/auto-fail` `{ enabled }` (ADMIN): 역시 새 버전(`-a번호`, `active = false`)을 만들고, 관리자가 activate하면 적용. `failThreshold`가 없는 정책을 켜면 `409 AUTO_FAIL_NOT_CONFIGURED`
   - 켜기 전 김도현 새 자료 검증 결과를 `metrics`에 남김 (예: `metrics.autoFail = { sampleCount, normalAutoFailed, note }`). 서버는 값 형식만 검사하고 판단은 하지 않음
   - 기준치 조정(`/threshold`)으로 만든 새 버전도 자동 불량 값(켜짐 여부·기준·검증 범위)을 이어받음
@@ -585,7 +585,7 @@ REVIEW 정렬·필터 [제안 11/23, 김도현 시안]: 기존 호출은 그대�
 - **`GET /admin/models`** 항목: `{ modelVersion, partCode, calibratorVersion, active, loadable }`. `loadable`은 확인 결과 true·false, 확인할 수 없거나 확인을 끈 경우 null
 - **`GET /admin/policies`**: 쿼리 `partCode`, `active`. 최신 생성순, 페이지 없음. 없는 `partCode`는 `400 INVALID_PART_CODE`. 정책 형식에 `basedOnPolicyId`(조정 시 직전 정책 ID) 추가
 - **`POST /admin/policies`** → `201` 정책 1건. 요청 `{ modelVersion, calibratorVersion, policyVersion, passThreshold, validatedMin, validatedMax, metrics }`
-  - `passThreshold`·`validatedMin`·`validatedMax` 필수, 0~1, 소수 6자리로 반올림 저장. `validatedMin > validatedMax`나 범위 밖 값은 `400 INVALID_PARAMETER`, `passThreshold`가 검증 범위 밖이면 `400 POLICY_THRESHOLD_OUT_OF_RANGE`
+  - `passThreshold`·`validatedMin`·`validatedMax` 필수, 0\~1, 소수 6자리로 반올림 저장. `validatedMin > validatedMax`나 범위 밖 값은 `400 INVALID_PARAMETER`, `passThreshold`가 검증 범위 밖이면 `400 POLICY_THRESHOLD_OUT_OF_RANGE`
   - `policyVersion` 최대 90자 (조정 접미어 공간). `metrics`는 선택, 객체만 허용
   - `404 MODEL_NOT_FOUND`, 같은 `policyVersion`은 `409 POLICY_VERSION_DUPLICATE`
   - **ready 판정 (TBD-03 임시)**: 요청 `calibratorVersion`이 있고 모델의 보정기 버전과 일치 + `metrics.sampleCount ≥ app.policy.min-sample-count`(기본 0). 표본 수가 없거나 숫자가 아니면 ready 아님. 보정기가 없는 모델(실제 DOOR 모델)에는 ready 정책이 만들어지지 않음
@@ -598,7 +598,7 @@ REVIEW 정렬·필터 [제안 11/23, 김도현 시안]: 기존 호출은 그대�
 
 기준치를 바꾸기 전에, 이미 쌓인 검사 기록에 현재 기준치와 후보 기준치를 대입해 **판정이 바뀌는 건**과 그 건의 작업자 판정을 보여 줌. 정책·검사 기록은 바꾸지 않음
 
-- 쿼리: `candidateThreshold`(필수, 0~1, 소수 6자리로 반올림), `from`·`to`(선택, `from ≤ receivedAt < to`). 기간이 없으면 전체 기간이라 기록이 많아지면 기간 지정 권장
+- 쿼리: `candidateThreshold`(필수, 0\~1, 소수 6자리로 반올림), `from`·`to`(선택, `from ≤ receivedAt < to`). 기간이 없으면 전체 기간이라 기록이 많아지면 기간 지정 권장
 - 대상: 정책과 **같은 모델·같은 보정기 버전**으로 분석이 완료된 검사 (보정기가 다르면 확률 눈금이 달라 비교하지 않음). 판정 당시 이 정책이 적용됐는지와는 무관. 수동 판정 건은 보정기 버전이 없어 제외
 - `current`도 과거에 실제로 내려진 판정이 아니라 **현재 정책 기준치로 다시 계산한 값**. 다른 기준치로 판정된 기록이 섞여 있으면 실제 AUTO_PASS 건수와 다를 수 있음 (실제 판정은 검사 이력·CSV로 확인)
 - 판정 규칙은 4장과 같음: DEFECT 예측은 기준치와 무관하게 REVIEW(`defectPredictedCount`), GOOD은 보정 확률 ≤ 기준치면 AUTO_PASS
@@ -686,14 +686,14 @@ AI 결과를 받지 못한 FAILED 건을, 작업자가 원본 사진을 보고 �
   | `LOW` | r < 0.4 | 0.1 |
 
 - 낮은 점수 구간도 일부 뽑음 (기준 근처만 보면 전체 통과 건을 대표하지 못함)
-- 추출 여부는 검사 ID의 SHA-256으로 정한 0~1 값(`drawValue`)이 비율보다 작은지로 결정. 같은 검사면 항상 같은 값이라 재현 가능하고, 사람이 고른 건이 섞이지 않음. 비율을 낮춘 경우(예: NEAR 50%)에 뽑혔을 건은 지금 비율에서 뽑힌 건에 항상 포함되므로 같은 기록에서 계산 가능 (높인 경우는 계산 불가)
+- 추출 여부는 검사 ID의 SHA-256으로 정한 0\~1 값(`drawValue`)이 비율보다 작은지로 결정. 같은 검사면 항상 같은 값이라 재현 가능하고, 사람이 고른 건이 섞이지 않음. 비율을 낮춘 경우(예: NEAR 50%)에 뽑혔을 건은 지금 비율에서 뽑힌 건에 항상 포함되므로 같은 기록에서 계산 가능 (높인 경우는 계산 불가)
 - **추출 규칙 기록** [합의·구현 11/18 김도현]: 규칙(구간 경계 2개·비율 3개·시험 이름)은 `recheck_rule`에 1행으로 남김
   - `ruleVersion`: 값으로 자동 생성, 순서 고정 `v1-b{MID 경계%}-{NEAR 경계%}-p{NEAR%}-{MID%}-{LOW%}` (예 `v1-b40-80-p100-30-10`). 추출 해시나 경계 포함 규칙(r ≥ 경계)이 바뀌면 `v1`을 올림
   - `trialName`(선택, `app.recheck.trial-name`, 60자): 같은 설정으로 여러 번 시험할 때 회차 구분 (예 `공동시험 1차`). 버전과 시험 이름이 같으면 같은 규칙
   - **AUTO_PASS로 판정할 때 그때 규칙을 검사에 연결**(`inspection.recheck_rule_id`, 판정과 같은 트랜잭션). 기능이 꺼져 있었으면 연결 없음
   - 결정 행에는 규칙, `r`, `drawValue`, 이 구간 비율(`samplingRate`)을 남김. 집계는 규칙(버전+시험 이름)별로 따로 함. V8로 기록된 결정은 규칙이 없어 `UNRECORDED`로 묶음
 - **기본 꺼 둠** (`app.recheck.enabled=false`). 꺼져 있으면 판정에 규칙을 연결하지 않고 재처리도 하지 않음
-- 재처리: 결정 행이 없는 AUTO_PASS를 5분마다 다시 결정 (완료 후 1분~1일 사이 건, 1회 100건). **지금 설정이 아니라 판정 때 검사에 연결된 규칙으로 결정**하므로 실행 중 설정이 바뀌어도 처음 결정과 같음. 연결된 규칙이 없는 건은 결정하지 않고 요약에서 결정 누락으로 셈 [합의·구현 11/18 김도현]. 동시에 처리돼도 `inspection_id` UNIQUE로 1건만 남음. `app.recheck.sweep-enabled=false`면 재처리 안 함
+- 재처리: 결정 행이 없는 AUTO_PASS를 5분마다 다시 결정 (완료 후 1분\~1일 사이 건, 1회 100건). **지금 설정이 아니라 판정 때 검사에 연결된 규칙으로 결정**하므로 실행 중 설정이 바뀌어도 처음 결정과 같음. 연결된 규칙이 없는 건은 결정하지 않고 요약에서 결정 누락으로 셈 [합의·구현 11/18 김도현]. 동시에 처리돼도 `inspection_id` UNIQUE로 1건만 남음. `app.recheck.sweep-enabled=false`면 재처리 안 함
 - 문제가 보여 사람이 임의로 고른 건은 표본에 넣지 않음 (필요하면 다음 단계에서 별도 구분)
 
 목록 `GET /rechecks`
@@ -731,15 +731,15 @@ AI 결과를 받지 못한 FAILED 건을, 작업자가 원본 사진을 보고 �
 
 화면 체류 시간 [합의 11/18 홍승인·김도현]
 - REVIEW 확인(6.7)과 재확인 제출에 같은 선택 필드 3개. 셋 다 보내거나 셋 다 생략 (일부만 보내면 `400 INVALID_PARAMETER`)
-  - `screenDwellMs`: 상세 화면이 실제로 앞에 보이고 앱이 활성인 시간의 합 (0 ~ 86,400,000). 백그라운드·다른 화면으로 가면 멈추고, 돌아오면 이어서 셈
+  - `screenDwellMs`: 상세 화면이 실제로 앞에 보이고 앱이 활성인 시간의 합 (0 \~ 86,400,000). 백그라운드·다른 화면으로 가면 멈추고, 돌아오면 이어서 셈
   - `firstOpenedAt`: 이 검사의 상세 화면을 처음 연 시각 (기기 시계, 오프셋 포함 ISO-8601)
-  - `openCount`: 처음 열 때 1, 나갔다가 다시 열 때마다 +1 (1 ~ 1,000). 서버 갱신·백그라운드 복귀는 세지 않음
+  - `openCount`: 처음 열 때 1, 나갔다가 다시 열 때마다 +1 (1 \~ 1,000). 서버 갱신·백그라운드 복귀는 세지 않음
 - 앱은 제출이 실패하면 측정값을 지우지 않고, 정상 제출된 경우에만 최종 기록됨
 - 제출하지 않고 나간 경우는 기록하지 않음 → 집계는 **제출된 건만**의 체류 시간 (요약에 명시)
 - 실제 작업 시간과 차이가 있을 수 있음 (화면을 띄워 둔 채 다른 일을 한 경우 등). 대기 시간은 서버 시각으로 따로 계산
 
 요약 `GET /admin/rechecks/summary` (ADMIN) [구현 11/18]
-- 쿼리: `partCode`, `from`·`to`(선택, `from ≤ receivedAt < to`), `compareNearRate`·`compareMidRate`·`compareLowRate`(선택, 셋 다 주거나 생략, 0~1)
+- 쿼리: `partCode`, `from`·`to`(선택, `from ≤ receivedAt < to`), `compareNearRate`·`compareMidRate`·`compareLowRate`(선택, 셋 다 주거나 생략, 0\~1)
 - 대상: 기간 안의 AUTO_PASS(`PASS · SYSTEM`, 보정 확률·기준치 있음). 기간이 없으면 전체를 읽어 계산하므로 시험 기간을 지정해 조회 권장 (6.9.1과 같음)
 - 판정 때 규칙 기록이 실패하면(DB 오류) AUTO_PASS는 그대로 두고 규칙 없이 남김 → `undecidedWithoutRuleCount`에 셈
 - 응답 `200`
@@ -805,7 +805,7 @@ AI 결과를 받지 못한 FAILED 건을, 작업자가 원본 사진을 보고 �
 ```
 
 - `claimedJudgement`: `PASS`·`FAIL` 중 **현재 판정(정정됐으면 정정 판정)과 다른 값**. 같으면 `400 INVALID_PARAMETER`
-- `reason` 필수 1~500자, `area` 선택 최대 100자. 근거 사진 첨부는 다음 단계 (TBD-19)
+- `reason` 필수 1\~500자, `area` 선택 최대 100자. 근거 사진 첨부는 다음 단계 (TBD-19)
 - 응답 `201`: 요청 1건
 - 검사 순서: 판정 값(400) → 대기 요청(409) [구현 11/23]. 검사당 **처리 대기 요청은 1건**. 대기 중에 같은 작업자가 같은 `claimedJudgement`로 다시 보내면 기존 요청 `200`, 그 밖에는 `409 REQUEST_ALREADY_OPEN`. 처리된 뒤에는 새 요청 가능
 
@@ -845,7 +845,7 @@ AI 결과를 받지 못한 FAILED 건을, 작업자가 원본 사진을 보고 �
 { "decision": "CORRECT", "note": "실물 사진 확인, 고정핀 들뜸 맞음" }
 ```
 
-- `decision`: `KEEP`(유지) · `CORRECT`(요청한 판정으로 정정). `note` 필수 1~500자
+- `decision`: `KEEP`(유지) · `CORRECT`(요청한 판정으로 정정). `note` 필수 1\~500자
 - 응답 `200`: `{ request: 요청 1건, correction: 검사의 correction(6.5) 또는 null }` [구현 11/23]
 - 이미 처리된 요청에 같은 `decision`이면 처음 기록 그대로 `200`, 다른 `decision`이면 `409 REQUEST_ALREADY_RESOLVED`. 동시 처리는 1건만 저장
 - 정정해도 `inspection.final_judgement`·`judged_by`(최초 판정)는 바꾸지 않음. AUTO_PASS는 `PASS·SYSTEM`이라는 V5 CHECK와, 정책 실적을 최초 경로로 세는 규칙을 지키기 위함. 현재 판정 = 마지막 `CORRECTED` 요청의 판정, 없으면 최초 판정
@@ -890,7 +890,7 @@ AI 결과를 받지 못한 FAILED 건을, 작업자가 원본 사진을 보고 �
 - 표본 재확인(6.11) 결과는 넣지 않음. 재확인 요약에서 따로 봄
 
 **기준 상세** `GET /admin/automation/daily/detail?partCode&date&policyId&band=0.05` (ADMIN)
-- 날짜 행 하나(같은 날짜·정책)의 기준 주변 REVIEW를 두 구간으로 나눔. `band`(기본 0.05, 0.001~0.5)는 기준에서 떨어진 정도(확률 차)
+- 날짜 행 하나(같은 날짜·정책)의 기준 주변 REVIEW를 두 구간으로 나눔. `band`(기본 0.05, 0.001\~0.5)는 기준에서 떨어진 정도(확률 차)
   - 통과 기준 위: GOOD 예측 REVIEW 중 `passThreshold < 확률 ≤ passThreshold + band`
   - 불량 기준 아래: DEFECT 예측 REVIEW 중 `failThreshold − band ≤ 확률 < failThreshold`. 정책에 `failThreshold`가 없으면 이 구간은 null
 - 응답 `{ date, partCode, policyId, policyVersion, modelVersion, calibratorVersion, passThreshold, failThreshold, autoFailEnabled, band, passBand, failBand, reference }` [구현 11/23]
@@ -939,7 +939,7 @@ AI 결과를 받지 못한 FAILED 건을, 작업자가 원본 사진을 보고 �
 | `inspectionId` | Y | 요청과 같은 값 [합의 10/15] |
 | `modelVersion` | Y | 요청한 `requestedModelVersion`과 같아야 함 [승계] |
 | `predictedQuality` | Y | `GOOD` / `DEFECT`. `rawDefectProbability ≥ 0.5`이면 DEFECT [합의 10/15] |
-| `rawDefectProbability` | Y | 보정 전 softmax 불량 점수. 0~1 유한한 값 [합의 10/15]. 명칭 [TBD-07] |
+| `rawDefectProbability` | Y | 보정 전 softmax 불량 점수. 0\~1 유한한 값 [합의 10/15]. 명칭 [TBD-07] |
 | `calibratedDefectProbability` | N | 보정기 준비 전이면 null → 백엔드가 REVIEW 처리. null 허용과 계약 위반은 구분 [승계] |
 | `calibratorVersion` | N | 보정값이 있으면 필수, 없으면 둘 다 null [합의 10/15] |
 | `imageWidth`, `imageHeight` | Y | 방향 보정된 표시 기준 크기 [승계, TBD-09] |
@@ -995,7 +995,7 @@ AI 결과를 받지 못한 FAILED 건을, 작업자가 원본 사진을 보고 �
 | 필수 필드 누락·범위 밖 값·`modelVersion` 불일치 | `AI_RESPONSE_INVALID` → FAILED |
 
 - 개발 중에는 이 규격대로 Mock AI 서버를 띄워 연동. Mock 모델 버전은 `mock-` 접두어 [승계]
-- 실제 AI 확인 [11/04, 김도현·이승규]: 503 `INFERENCE_FAILED` → 재시도 1회 후 `AI_SERVER_ERROR`, 422 `IMAGE_ORIGIN_NOT_ALLOWED` → `AI_REQUEST_REJECTED`(재시도 없음), 타임아웃 → `AI_SERVER_TIMEOUT` 후 상태 불변, AI 중지 → `AI_SERVER_ERROR`·modelAvailable=false, 복구 후 재검사 COMPLETED. 409 `MODEL_VERSION_MISMATCH`는 AI 단독으로 확인 (통합 점검표 B7~B10, E2)
+- 실제 AI 확인 [11/04, 김도현·이승규]: 503 `INFERENCE_FAILED` → 재시도 1회 후 `AI_SERVER_ERROR`, 422 `IMAGE_ORIGIN_NOT_ALLOWED` → `AI_REQUEST_REJECTED`(재시도 없음), 타임아웃 → `AI_SERVER_TIMEOUT` 후 상태 불변, AI 중지 → `AI_SERVER_ERROR`·modelAvailable=false, 복구 후 재검사 COMPLETED. 409 `MODEL_VERSION_MISMATCH`는 AI 단독으로 확인 (통합 점검표 B7\~B10, E2)
 - AI는 허용된 출처의 이미지 주소만 내려받음. 백엔드 `PUBLIC_BASE_URL`은 AI 쪽에 등록된 주소(현재 Mac Tailscale 주소의 8080)와 같아야 하며, 다르면 422 `IMAGE_ORIGIN_NOT_ALLOWED`
 
 ### 7.4 로드 가능 모델 `GET {AI}/internal/v1/models` [확인 11/04]
@@ -1069,7 +1069,7 @@ AI 결과를 받지 못한 FAILED 건을, 작업자가 원본 사진을 보고 �
 - **설정**: `app.push.enabled` 기본 false면 로그만 남김
 - **만료 토큰**: 발송 응답 티켓의 `DeviceNotRegistered`만 삭제. **receipt 조회는 미구현**이므로 Apple·Google이 나중에 알려 주는 만료는 삭제되지 않음. 실제 기기 수신은 미확인
 
-- **실서버 앱 시험** [확인 11/05, 홍승인·이승규]: 로그인, Access Token 만료 후 refresh(이전 리프레시 토큰 폐기), 모니터링 부품별 요약·확인 필요 목록 순서 확인. 기기 토큰 등록·푸시 수신은 앱에 등록 기능이 없어 미확인 (통합 점검표 A12~A14)
+- **실서버 앱 시험** [확인 11/05, 홍승인·이승규]: 로그인, Access Token 만료 후 refresh(이전 리프레시 토큰 폐기), 모니터링 부품별 요약·확인 필요 목록 순서 확인. 기기 토큰 등록·푸시 수신은 앱에 등록 기능이 없어 미확인 (통합 점검표 A12\~A14)
 ---
 
 ## 9. 저장 구조 변경안 (김남균 협의)
@@ -1098,7 +1098,7 @@ AI 결과를 받지 못한 FAILED 건을, 작업자가 원본 사진을 보고 �
 | CHECK 보강 (V10) [구현 11/21, 김남균 검토] | V9 두 제약이 비교 대상 NULL이면 통과하던 구멍 수정: recheck_rule_id는 recommended_action이 있고 AUTO_PASS일 때만, 확인함은 result가 있고 FAIL일 때만. 같은 행 규칙 추가: 규칙이 있는 결정 행은 sampled = (sampling_rate > 0 AND draw_value < sampling_rate), rechecked_at ≥ sampled_at, acknowledged_at ≥ rechecked_at. 테이블 간 규칙(검사 완료 → 추출 결정 등)은 점검 SQL(`db/04_integrity_checks.sql`)로 확인. API 변경 없음 |
 
 적용 현황 [합의 10/28]
-- Flyway V1~V5 적용. V3 인증, V4 모니터링·비동기·Grad-CAM·정책 버전(위 표), **V5 무결성 제약**(김남균 작성, 이승규 수정: `gradcam_status`에 `NO_ACTIVATION` 추가, FAILED면 `predicted_quality` NULL)
+- Flyway V1\~V5 적용. V3 인증, V4 모니터링·비동기·Grad-CAM·정책 버전(위 표), **V5 무결성 제약**(김남균 작성, 이승규 수정: `gradcam_status`에 `NO_ACTIVATION` 추가, FAILED면 `predicted_quality` NULL)
 - V5 내용: 복합 FK 2(검사 부품–검사항목, 정책 모델–검사항목), 검사항목당 active 모델 1개·모델당 active 정책 1개(생성 컬럼 UNIQUE), 허용값·확률 범위 CHECK, 상태별 값 규칙(RECEIVED·ANALYZING·COMPLETED·FAILED), AUTO_PASS 조건 강화(GOOD 예측·정책·보정 확률 ≤ 기준치), REVIEW 사유와 값 일관성, Grad-CAM 상태(GOOD → NOT_REQUIRED, DEFECT → GENERATED·FAILED·NO_ACTIVATION), 보정 확률·보정기 버전 짝, 정책 ready 시 기준치·검증 범위·보정기 필수
 - CHECK로 막을 수 없는 테이블 간 규칙 12개는 점검 SQL(`V5_integrity_checks.sql`)로 확인
 - 개발 시드 V5_1: 실제 DOOR 모델 `door-swin-tiny-e20-8d042c7bfab2`를 비활성으로 등록 (Mock 모델과 동시 active 불가)
@@ -1168,7 +1168,7 @@ AI 결과를 받지 못한 FAILED 건을, 작업자가 원본 사진을 보고 �
 
 ## 11. 명세서 반영 현황
 
-- 반영 완료 (명세서 개정본4, 10/15): 표지·통합 기준, 1~3장, 4.2 백엔드, 5장, 6.3, 8장, 9장 일부, 10·11장, 그림 1~8 (시스템 구성·업무 흐름·유스케이스·클래스·ERD·시퀀스 3종) 재작성
+- 반영 완료 (명세서 개정본4, 10/15): 표지·통합 기준, 1\~3장, 4.2 백엔드, 5장, 6.3, 8장, 9장 일부, 10·11장, 그림 1\~8 (시스템 구성·업무 흐름·유스케이스·클래스·ERD·시퀀스 3종) 재작성
 - 미반영: 4.1 앱, 4.3 DB, 4.4 AI 요구사항, 9장 NFR-HW-01·QUAL-01·REP-01, 5.6 '미검출률과 정책 평가' 문단 → 각 담당자 개정 후 반영
 - 10/15 팀 회신 반영 완료: 판정 규칙(DEFECT 예측 REVIEW), reviewReason, Grad-CAM 생성 대상·상태, 보정기 버전 호환, inspectionNo, AI 4xx 처리, 재계산 제외, Expo 푸시. 명세서 6.3·8.1 표 오류 수정, 그림 1·2·5·6 갱신
 - 이후 팀 검토 결과에 따라 그림과 본문을 함께 수정
@@ -1179,7 +1179,7 @@ AI 결과를 받지 못한 FAILED 건을, 작업자가 원본 사진을 보고 �
 
 | ID | 내용 | v4 상태 | 백엔드 제안 / 임시 기준 | 확인 대상 |
 |---|---|---|---|---|
-| TBD-01 | 배포 환경·이미지 저장소·타임아웃 | 유지 | 개발은 로컬 저장소·Mock AI. 계약은 "만료되는 접근 정보"로만 기술. 11/04 실측: 단건 DEFECT 약 3초·GOOD 0.3~1.2초. AI가 한 건씩 처리해 동시 2건이면 inferenceTimeMs 최대 8.9초 → 10초에 여유 약 1초. **동시 호출 1개, 타임아웃 10초 유지로 결정** [합의 11/04 김도현]: 5건 기준 AI 왕복 최대 4.4초, 전체 처리는 16.0초 → 20.0초로 늘어남 (통합 점검표 B11) 11/05 단건 DEFECT 6.8~7.9초(분류·CAM 인코딩 약 0.5초, 나머지 다운로드·전처리·CAM 생성 구간, 네트워크 지연 의심) → 원인 확인 필요 11/09 원인은 Mac→DGX 네트워크(다운로드 6~9.5초, INS-000097 DGX 처리 약 12.1초)로 확정 → **실행 타임아웃 20초(시연용), 동시 호출 1 유지** [합의 11/09 김도현] 11/11 프레임(8774)·카울커버(8778) 통합 모델은 별도 AI 서버라 **부품별 AI 주소**(`app.ai.part-base-urls`)를 추가. 7장 요청·응답 규격은 같음(8774 응답 형식 확인) | 이승규·김도현·김남균 |
+| TBD-01 | 배포 환경·이미지 저장소·타임아웃 | 유지 | 개발은 로컬 저장소·Mock AI. 계약은 "만료되는 접근 정보"로만 기술. 11/04 실측: 단건 DEFECT 약 3초·GOOD 0.3\~1.2초. AI가 한 건씩 처리해 동시 2건이면 inferenceTimeMs 최대 8.9초 → 10초에 여유 약 1초. **동시 호출 1개, 타임아웃 10초 유지로 결정** [합의 11/04 김도현]: 5건 기준 AI 왕복 최대 4.4초, 전체 처리는 16.0초 → 20.0초로 늘어남 (통합 점검표 B11) 11/05 단건 DEFECT 6.8\~7.9초(분류·CAM 인코딩 약 0.5초, 나머지 다운로드·전처리·CAM 생성 구간, 네트워크 지연 의심) → 원인 확인 필요 11/09 원인은 Mac→DGX 네트워크(다운로드 6\~9.5초, INS-000097 DGX 처리 약 12.1초)로 확정 → **실행 타임아웃 20초(시연용), 동시 호출 1 유지** [합의 11/09 김도현] 11/11 프레임(8774)·카울커버(8778) 통합 모델은 별도 AI 서버라 **부품별 AI 주소**(`app.ai.part-base-urls`)를 추가. 7장 요청·응답 규격은 같음(8774 응답 형식 확인) | 이승규·김도현·김남균 |
 | TBD-02 | 목표 미검출률 지정 방식 | **폐지** | 합의본에서 passThreshold 조정 방식으로 대체 | — |
 | TBD-03 | ready 판정 기준 값·최소 표본 수 | 일부 확정 | 설정 주체는 확정(검증 자료 등록 시 기준 충족 여부로 결정). 기준 값은 AI 평가 후 제공. 임시 구현: 보정기 일치 + `app.policy.min-sample-count`(기본 0) (6.9) | 김도현 |
 | TBD-04 | 검사항목 코드 이름 | 확정 (11/17) | 테이블 유지, 세 부품 모두 `UNIFIED`(통합 불량). 도어도 스크래치·외관 손상을 한 모델로 분류(김도현). V7에서 도어 `SCRATCH` → `UNIFIED`, 기존 검사·모델·정책은 id 연결이라 영향 없음 | 김남균·김도현 |
@@ -1200,4 +1200,4 @@ AI 결과를 받지 못한 FAILED 건을, 작업자가 원본 사진을 보고 �
 | TBD-19 | 판정 확인 요청의 근거 사진, 재확인과의 집계 관계 | 제안 (11/23) | 1단계는 글(부위·사유)만 받고 사진 첨부는 다음 단계. "자동 통과 후 불량 확인" 집계는 `CORRECTED` 요청 기준 검사 ID당 1건으로 세고, 표본 재확인 FAIL은 재확인 요약(6.11)에 따로 표시해 같은 검사를 두 번 세지 않음. **AUTO_FAIL 표본 재확인은 이번에 추가하지 않음** [합의 11/23 김도현]. 확인 요청만으로는 발견된 사례만 기록되고 전체 정상 오판 건수·비율은 알 수 없으며, 요청 0건이 오판 0건을 뜻하지 않음 → 신규 자료 검증과 기본 꺼짐으로 대응. 기존 재확인 구조는 재사용할 수 있으나 대상 조건·DB 제약·API·화면 변경이 필요한 후속 확장. 보고서 문구: "자동 불량의 정상 오판은 작업자 확인 요청과 관리자 정정을 통해 확인된 사례만 집계한다. 전수 확인이나 표본 검증을 수행하지 않으므로, 이 집계로 전체 오판율을 추정할 수 없다. 자동 불량 표본 재확인은 후속 확장 대상으로 둔다." | 김도현·홍승인 |
 | TBD-20 | 기준 상세의 기준 라벨·실물 확인 결과 출처 | 제안 (11/23) | 서버에 라벨 저장 기능이 없어 이번에는 `reference: null`(자료 없음). 라벨 자료를 넣는 방식(파일 등록·검사 ID 매핑)은 김도현과 결정 | 김도현 |
 | — | Grad-CAM 0맵·상수맵 처리 | **해소** [합의 10/28] | `gradcamStatus = NO_ACTIVATION`, 이미지 없음, 분류·REVIEW 유지 (6.5, 7.2) | — |
-| — | `inferenceTimeMs` 측정 범위 | **해소** [합의 10/28] | AI handler 진입~응답 직렬화 직전, 모델 최초 로드 제외 (7.2) | — |
+| — | `inferenceTimeMs` 측정 범위 | **해소** [합의 10/28] | AI handler 진입\~응답 직렬화 직전, 모델 최초 로드 제외 (7.2) | — |
